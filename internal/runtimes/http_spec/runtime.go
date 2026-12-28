@@ -324,6 +324,25 @@ func (s *Server) stopTracing(ctx *fasthttp.RequestCtx, data interface{}) {
 
 func (s *Server) handleHTTPError(ctx *fasthttp.RequestCtx, err error) {
 	s.logger.Error(ctx, "http error", logger.Error(err))
+
+	// fasthttp sends whatever this handler leaves in ctx, so without a status the
+	// client would receive an empty 200 for a request that was never handled.
+	var (
+		status       = fasthttp.StatusBadRequest
+		smallBuffer  *fasthttp.ErrSmallBuffer
+		networkError net.Error
+	)
+
+	switch {
+	case errors.Is(err, fasthttp.ErrBodyTooLarge):
+		status = fasthttp.StatusRequestEntityTooLarge
+	case errors.As(err, &smallBuffer):
+		status = fasthttp.StatusRequestHeaderFieldsTooLarge
+	case errors.As(err, &networkError) && networkError.Timeout():
+		status = fasthttp.StatusRequestTimeout
+	}
+
+	ctx.Error(fasthttp.StatusMessage(status), status)
 }
 
 func (s *Server) getTracing(opt *plugin.RuntimeOptions) (integrations.Tracer, error) {
