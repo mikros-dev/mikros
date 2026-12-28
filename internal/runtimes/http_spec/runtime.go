@@ -182,7 +182,7 @@ func (s *Server) createAuthHandlers(
 	}
 
 	// Also, if running with authentication disabled
-	if !s.defs.DisableAuth {
+	if s.defs.DisableAuth {
 		return nil, nil
 	}
 
